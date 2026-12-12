@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frostbite Peaks — Slide the Ice Maze</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0e1c33; color: #16233a; font-family: "Trebuchet MS", Verdana, sans-serif; }
+  #app { width: 1280px; max-width: 100%; margin: 0 auto; background: linear-gradient(#dcefff, #b9d9f2); min-height: 720px; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 14px 6px; }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: 1px; color: #123a63; }
+  header .tag { font-size: 13px; color: #3d5a7a; }
+  #hud { display: flex; gap: 8px; align-items: center; padding: 0 14px 8px; flex-wrap: nowrap; }
+  .pill { background: #ffffff; border: 2px solid #b9d4e8; border-radius: 20px; padding: 4px 10px; font-size: 14px; font-weight: bold; white-space: nowrap; }
+  .pill b { color: #123a63; }
+  .pill.blizzard-on { background: #eaf6ff; border-color: #37c8e8; color: #0b6d8f; }
+  #warmth-wrap { display: flex; align-items: center; gap: 6px; background: #fff; border: 2px solid #b9d4e8; border-radius: 20px; padding: 4px 10px; font-size: 14px; font-weight: bold; }
+  #warmth-bar { width: 90px; height: 10px; background: #d7e8f5; border-radius: 6px; overflow: hidden; display: inline-block; }
+  #warmth-fill { height: 100%; width: 100%; background: #37c8e8; display: block; }
+  #main { display: flex; gap: 12px; padding: 0 14px; align-items: flex-start; }
+  #stage { position: relative; flex: 0 0 auto; }
+  #maze-canvas { display: block; border: 3px solid #3d4a63; border-radius: 8px; background: #cfe9f7; cursor: pointer; box-shadow: 0 4px 14px rgba(14,28,51,.35); }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(14,28,51,.78); color: #fff; border-radius: 8px; padding: 18px; z-index: 5; }
+  #overlay h2 { margin: 0 0 8px; font-size: 30px; }
+  #overlay p { margin: 6px 0; font-size: 15px; line-height: 1.45; max-width: 560px; }
+  #overlay button, .big-btn { background: #ffd23f; color: #16233a; border: 0; border-radius: 22px; padding: 10px 22px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+  #overlay button:hover, .big-btn:hover { background: #ffdf6b; }
+  #side { width: 288px; flex: 0 0 288px; }
+  .panel { background: #f2f8fd; border: 2px solid #b9d4e8; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+  .panel h3 { margin: 0 0 6px; font-size: 15px; color: #123a63; }
+  .panel p { margin: 4px 0; font-size: 13px; line-height: 1.4; }
+  #minimap-canvas { display: block; width: 220px; height: 220px; border: 2px solid #16233a; border-radius: 6px; background: #16233a; }
+  #hud-message { font-size: 13px; min-height: 18px; color: #123a63; font-weight: bold; }
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .btn-grid button, .wide-btn { background: #123a63; color: #fff; border: 0; border-radius: 8px; padding: 7px 4px; font-size: 13px; font-weight: bold; cursor: pointer; }
+  .btn-grid button:hover, .wide-btn:hover { background: #1d5a94; }
+  .wide-btn { width: 100%; margin-top: 6px; }
+  .levels { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+  .levels button { background: #fff; color: #123a63; border: 2px solid #b9d4e8; border-radius: 14px; padding: 3px 8px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  footer { padding: 4px 14px 8px; font-size: 12px; color: #3d5a7a; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>❄️ FROSTBITE PEAKS</h1>
+    <span class="tag">Slide the ice. Warm up at campfires. Reach the golden EXIT flag.</span>
+  </header>
+  <div id="hud" role="status">
+    <span class="pill">⏱ Time <b id="hud-time">00:00</b></span>
+    <span class="pill">Slides <b id="hud-moves">0</b></span>
+    <span class="pill">◆ Crystals <b id="hud-crystals">0/3</b></span>
+    <span class="pill">Map <b id="hud-map">0%</b></span>
+    <span id="warmth-wrap">🔥 Warmth <span id="warmth-bar"><span id="warmth-fill"></span></span> <b id="hud-warmth">100%</b></span>
+    <span class="pill" id="hud-blizzard">CLEAR</span>
+    <span class="pill" id="hud-level">Peak 1/6 · Base Camp</span>
+  </div>
+  <div id="main">
+    <div id="stage">
+      <canvas id="maze-canvas" width="640" height="560" aria-label="Frostbite Peaks ice maze. Slide the climber to the golden exit flag."></canvas>
+      <div id="overlay">
+        <h2 id="overlay-title">❄️ FROSTBITE PEAKS ❄️</h2>
+        <div id="overlay-body"><p>Loading the mountain…</p></div>
+        <button id="btn-overlay" type="button">Start Climbing</button>
+      </div>
+    </div>
+    <aside id="side">
+      <div class="panel">
+        <h3>🗺️ Live Map — fills as you explore</h3>
+        <canvas id="minimap-canvas" width="264" height="264"></canvas>
+        <p id="hud-message">Slide to the golden EXIT flag.</p>
+      </div>
+      <div class="panel">
+        <h3>Controls</h3>
+        <p>Arrow keys / WASD: slide &nbsp;·&nbsp; Click a square: slide there &nbsp;·&nbsp; R restart · N next peak · H hint (+6s) · P pause</p>
+        <div class="btn-grid">
+          <button id="btn-new" type="button">Next Peak</button>
+          <button id="btn-hint" type="button">Hint +6s</button>
+          <button id="btn-restart" type="button">Restart</button>
+          <button id="btn-pause" type="button">Pause</button>
+          <button id="btn-sound" type="button">Sound: On</button>
+          <button id="btn-levels" type="button">All Peaks</button>
+        </div>
+        <button id="btn-start" class="wide-btn" type="button">▶ Start / Resume</button>
+        <div class="levels">
+          <button type="button" data-level="0">1 Base Camp</button>
+          <button type="button" data-level="1">2 Pine Ridge</button>
+          <button type="button" data-level="2">3 Frozen Falls</button>
+          <button type="button" data-level="3">4 Whiteout</button>
+          <button type="button" data-level="4">5 Glacier</button>
+          <button type="button" data-level="5">6 Summit</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <footer>Ice physics: every slide runs until rock. A wrong slide costs warmth and time. Campfires restore warmth and save your checkpoint.</footer>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
